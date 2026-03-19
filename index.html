@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenClaw 小龙虾</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: transparent;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    .lobster-container {
+      position: fixed;
+      bottom: 10px;
+      right: 10px;
+      width: 120px;
+      height: 120px;
+      cursor: grab;
+      z-index: 9999;
+    }
+    .lobster-container img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+    .lobster-container:active { cursor: grabbing; }
+    .lobster-container:hover { transform: scale(1.08); }
+    .lobster-container.speaking { animation: speak 0.4s ease-in-out infinite; }
+    .lobster-container.idle { animation: breathe 2.5s ease-in-out infinite; }
+
+    @keyframes speak {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes breathe {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .lobster {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(2px 3px 0px rgba(0,0,0,0.25));
+    }
+
+    .voice-btn {
+      position: fixed; bottom: 40px; right: 140px;
+      width: 44px; height: 44px; border-radius: 6px;
+      border: 2px solid #ff6b7a; background: #ff4757;
+      color: white; font-size: 18px; cursor: pointer;
+      box-shadow: 0 3px 0 #c0392b; transition: all 0.1s ease;
+      z-index: 9999; display: flex; align-items: center; justify-content: center;
+    }
+    .voice-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #c0392b; }
+    .voice-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #c0392b; }
+    .voice-btn.listening {
+      background: #00cc6a; border-color: #00ff88;
+      box-shadow: 0 3px 0 #009944; animation: pulse-listen 1s infinite;
+    }
+    @keyframes pulse-listen {
+      0%, 100% { box-shadow: 0 3px 0 #009944, 0 0 0 0 rgba(0,255,136,0.5); }
+      50% { box-shadow: 0 3px 0 #009944, 0 0 0 10px rgba(0,255,136,0); }
+    }
+
+    .message-bubble {
+      position: fixed; bottom: 140px; right: 10px;
+      max-width: 280px; padding: 12px 16px;
+      background: #1a1a2e; border: 2px solid #3a3a5a; border-radius: 4px;
+      color: #fff; font-size: 13px; line-height: 1.5;
+      opacity: 0; transform: translateY(10px); transition: all 0.2s ease;
+      pointer-events: none; box-shadow: 3px 3px 0px rgba(0,0,0,0.4); z-index: 9998;
+    }
+    .message-bubble.show { opacity: 1; transform: translateY(0); }
+    .message-bubble::after {
+      content: ''; position: absolute; bottom: -8px; right: 40px;
+      border-left: 8px solid transparent; border-right: 8px solid transparent;
+      border-top: 8px solid #1a1a2e;
+    }
+
+    .info-card {
+      display: none;
+    }
+    .info-card h2 { font-size: 16px; margin-bottom: 10px; color: #ff6b6b; display: flex; align-items: center; gap: 8px; }
+    .info-card .avatar { font-size: 28px; }
+    .info-card .field { margin-bottom: 8px; padding: 6px 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); border-radius: 3px; }
+    .info-card .label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+    .info-card .value { font-size: 13px; color: #eee; }
+    .info-card .status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; background: rgba(0,255,136,0.1); border-radius: 3px; font-size: 11px; color: #00ff88; }
+    .status-dot { width: 6px; height: 6px; background: #00ff88; border-radius: 50%; animation: blink-dot 2s infinite; }
+    @keyframes blink-dot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .close-btn {
+      position: absolute; top: 8px; right: 8px; width: 20px; height: 20px;
+      border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05);
+      color: #888; border-radius: 3px; cursor: pointer; font-size: 12px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .close-btn:hover { background: rgba(255,100,100,0.3); color: #fff; }
+
+    .settings-btn {
+      position: fixed; bottom: 40px; right: 194px;
+      width: 44px; height: 44px; border-radius: 6px;
+      border: 2px solid #5a5a7a; background: #4a4a6a;
+      color: white; font-size: 18px; cursor: pointer;
+      box-shadow: 0 3px 0 #2a2a4a; transition: all 0.1s ease;
+      z-index: 9999; display: flex; align-items: center; justify-content: center;
+    }
+    .settings-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #2a2a4a; }
+    .settings-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #2a2a4a; }
+
+    .settings-panel {
+      position: fixed; bottom: 95px; right: 10px; width: 360px; max-height: 310px;
+      overflow-y: auto; background: #1a1a2e; border: 2px solid #3a3a5a;
+      border-radius: 4px; padding: 16px; color: #fff;
+      opacity: 0; transform: translateY(10px); transition: all 0.2s ease;
+      pointer-events: none; box-shadow: 3px 3px 0px rgba(0,0,0,0.4); z-index: 9998;
+    }
+    .settings-panel.show { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .settings-panel h3 { margin-bottom: 12px; font-size: 14px; color: #ff6b6b; }
+    .settings-panel .field { margin-bottom: 10px; }
+    .settings-panel .label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; display: block; }
+    .settings-panel input, .settings-panel select {
+      width: 100%; padding: 8px 10px; border: 2px solid rgba(255,255,255,0.1);
+      border-radius: 4px; background: rgba(255,255,255,0.05); color: #fff; font-size: 13px;
+    }
+    .settings-panel input:focus, .settings-panel select:focus { outline: none; border-color: #ff6b6b; }
+    .settings-panel button.save {
+      width: 100%; padding: 10px; border: 2px solid #ff6b7a; border-radius: 4px;
+      background: #ff4757; color: white; font-size: 13px; font-weight: bold;
+      cursor: pointer; margin-top: 8px; box-shadow: 0 3px 0 #c0392b; transition: all 0.1s ease;
+    }
+    .settings-panel button.save:hover { transform: translateY(-1px); box-shadow: 0 4px 0 #c0392b; }
+    .settings-panel button.save:active { transform: translateY(1px); box-shadow: 0 1px 0 #c0392b; }
+    .settings-panel::-webkit-scrollbar { width: 6px; }
+    .settings-panel::-webkit-scrollbar-track { background: transparent; }
+    .settings-panel::-webkit-scrollbar-thumb { background: #3a3a5a; border-radius: 3px; }
+  </style>
+</head>
+<script src="config.js"></script>
+<body>
+  <div class="lobster-container idle" id="lobster">
+    <img src="lxy.png" alt="宠物">
+  </div>
+  <button class="voice-btn" id="voiceBtn" title="按住说话">🎤</button>
+  <button class="voice-btn" id="testBtn" title="测试 nanobot" style="right:55px;bottom:130px;background:#4a90d9;border-color:#357abd;box-shadow:0 3px 0 #2c5aa0;">🧪</button>
+  <button class="settings-btn" id="settingsBtn" title="设置">⚙️</button>
+
+  <div class="info-card" id="infoCard">
+    <button class="close-btn" onclick="closeCard()">×</button>
+    <h2><span class="avatar">🦞</span> <span id="name">MiniMax Assistant</span></h2>
+    <div class="field"><div class="label">身份</div><div class="value" id="creature">AI Assistant (cloud-based)</div></div>
+    <div class="field"><div class="label">风格</div><div class="value" id="vibe">Helpful, practical, clear</div></div>
+    <div class="field"><div class="label">环境</div><div class="value" id="environment">Running in cloud environment</div></div>
+    <div class="field"><div class="status"><span class="status-dot"></span> Online & Ready</div></div>
+  </div>
+
+  <div class="settings-panel" id="settingsPanel">
+    <h3>⚙️ 设置</h3>
+    <div class="field"><label class="label">我的名字</label><input type="text" id="userName" placeholder="Your Name"></div>
+    <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 12px 0;">
+    <h3>💬 对话后端</h3>
+    <div class="field">
+      <label class="label">后端</label>
+      <select id="chatBackend">
+        <option value="nanobot">Nanobot (本地)</option>
+        <option value="gateway">Gateway (推荐)</option>
+        <option value="feishu">飞书机器人</option>
+        <option value="openclaw">OpenClaw</option>
+      </select>
+    </div>
+    <div id="gatewayFields">
+      <div class="field"><label class="label">Gateway 地址</label><input type="text" id="gatewayUrl" placeholder="http://localhost:10089"></div>
+      <div class="field"><label class="label">Gateway Token</label><input type="password" id="gatewayToken" placeholder="your-token"></div>
+      <div class="field"><label class="label">对话 ID (parentId)</label><input type="text" id="gatewayParentId" placeholder="留空使用默认对话"></div>
+    </div>
+    <div id="feishuFields">
+      <div class="field"><label class="label">飞书 App ID</label><input type="text" id="feishuAppId" placeholder="cli_xxxx"></div>
+      <div class="field"><label class="label">飞书 App Secret</label><input type="password" id="feishuAppSecret" placeholder="xxxx"></div>
+      <div class="field"><label class="label">会话 Chat ID</label><input type="text" id="feishuChatId" placeholder="oc_xxxx"></div>
+    </div>
+    <div id="openclawFields" style="display:none;">
+      <div class="field"><label class="label">OpenClaw API 地址</label><input type="text" id="apiUrl" placeholder="http://localhost:18789"></div>
+      <div class="field"><label class="label">API Token</label><input type="password" id="apiToken" placeholder="your-token"></div>
+    </div>
+    <div id="nanobotFields">
+      <div class="field"><label class="label">Webhook 地址</label><input type="text" id="nanobotUrl" placeholder="http://localhost:9000"></div>
+      <div class="field"><label class="label">发送者标识</label><input type="text" id="nanobotSender" placeholder="lobster-pet"></div>
+      <div class="field"><label class="label">会话 Chat ID</label><input type="text" id="nanobotChatId" placeholder="user1"></div>
+    </div>
+    <hr style="border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 12px 0;">
+    <h3>🎤 语音引擎</h3>
+    <div class="field">
+      <label class="label">引擎</label>
+      <select id="ttsEngine">
+        <option value="browser">浏览器内置 (Web Speech API)</option>
+        <option value="qwen-tts">千问 TTS (阿里云百炼)</option>
+      </select>
+    </div>
+    <div class="field" id="qwenApiKeyField" style="display:none;"><label class="label">百炼 API Key</label><input type="password" id="qwenApiKey" placeholder="sk-xxx"></div>
+    <div class="field" id="qwenModelField" style="display:none;">
+      <label class="label">模型</label>
+      <select id="qwenModel">
+        <option value="qwen3-tts-flash">qwen3-tts-flash</option>
+        <option value="qwen3-tts-instruct-flash">qwen3-tts-instruct-flash</option>
+      </select>
+    </div>
+    <div class="field" id="qwenVoiceField" style="display:none;"><label class="label">音色</label><input type="text" id="qwenVoice" placeholder="Cherry"></div>
+    <div class="field" id="qwenLangField" style="display:none;">
+      <label class="label">语种</label>
+      <select id="qwenLangType">
+        <option value="Auto">自动检测</option>
+        <option value="Chinese">中文</option>
+        <option value="English">English</option>
+        <option value="Japanese">日本語</option>
+        <option value="Korean">한국어</option>
+        <option value="French">Français</option>
+        <option value="German">Deutsch</option>
+        <option value="Spanish">Español</option>
+        <option value="Russian">Русский</option>
+        <option value="Italian">Italiano</option>
+        <option value="Portuguese">Português</option>
+      </select>
+    </div>
+    <button class="save" onclick="saveSettings()">保存设置</button>
+  </div>
+
+  <div class="message-bubble" id="messageBubble"></div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+
+    // 日志函数 - 发送到终端显示
+    function log(msg) {
+      console.log('[小龙虾]', msg);
+      ipcRenderer.send('log', msg);
+    }
+
+    // ── 配置 ────────────────────────────────────────────────
+    const _c = (typeof APP_CONFIG !== 'undefined') ? APP_CONFIG : {};
+    const _q = _c.qwen || {};
+    const _f = _c.feishu || {};
+    const _g = _c.gateway || {};
+    const _n = _c.nanobot || {};
+    let config = {
+      apiUrl:   _c.apiUrl   || localStorage.getItem('oc_apiUrl')   || 'http://localhost:18789',
+      apiToken: _c.apiToken || localStorage.getItem('oc_apiToken') || '',
+      gatewayUrl: _g.url    || localStorage.getItem('oc_gatewayUrl') || 'http://localhost:10089',
+      gatewayToken: _g.token || localStorage.getItem('oc_gatewayToken') || '',
+      gatewayParentId: _g.parentId || localStorage.getItem('oc_gatewayParentId') || '',
+      nanobotUrl: _n.url || localStorage.getItem('oc_nanobotUrl') || 'http://localhost:9000',
+      nanobotSender: _n.sender || localStorage.getItem('oc_nanobotSender') || 'lobster-pet',
+      nanobotChatId: _n.chatId || localStorage.getItem('oc_nanobotChatId') || 'user1',
+      userName: _c.userName || localStorage.getItem('oc_userName') || 'User'
+    };
+    if (_c.chatBackend) localStorage.setItem('oc_chatBackend', _c.chatBackend);
+    if (_g.url)    localStorage.setItem('oc_gatewayUrl', _g.url);
+    if (_g.token)  localStorage.setItem('oc_gatewayToken', _g.token);
+    if (_g.parentId) localStorage.setItem('oc_gatewayParentId', _g.parentId);
+    if (_n.url)    localStorage.setItem('oc_nanobotUrl', _n.url);
+    if (_n.sender) localStorage.setItem('oc_nanobotSender', _n.sender);
+    if (_n.chatId) localStorage.setItem('oc_nanobotChatId', _n.chatId);
+    if (_f.appId)       localStorage.setItem('oc_feishuAppId', _f.appId);
+    if (_f.appSecret)   localStorage.setItem('oc_feishuAppSecret', _f.appSecret);
+    if (_f.chatId)      localStorage.setItem('oc_feishuChatId', _f.chatId);
+    if (_c.ttsEngine)   localStorage.setItem('oc_ttsEngine', _c.ttsEngine);
+    if (_q.apiKey)      localStorage.setItem('oc_qwenApiKey', _q.apiKey);
+    if (_q.model)       localStorage.setItem('oc_qwenModel',  _q.model);
+    if (_q.voice)       localStorage.setItem('oc_qwenVoice',  _q.voice);
+    if (_q.langType)    localStorage.setItem('oc_qwenLangType', _q.langType);
+
+    // ── DOM ─────────────────────────────────────────────────
+    const lobster = document.getElementById('lobster');
+    const infoCard = document.getElementById('infoCard');
+    const voiceBtn = document.getElementById('voiceBtn');
+    const messageBubble = document.getElementById('messageBubble');
+    const settingsBtn = document.getElementById('settingsBtn');
+    const settingsPanel = document.getElementById('settingsPanel');
+
+    // ── 语音识别 (MediaRecorder + Qwen3-ASR-Flash) ────────
+    let mediaRecorder = null, isListening = false, audioChunks = [];
+
+    async function startRecording() {
+      const apiKey = localStorage.getItem('oc_qwenApiKey');
+      if (!apiKey) { showMessage('请先配置百炼 API Key 才能使用语音识别'); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+        mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          if (audioChunks.length === 0) return;
+          const blob = new Blob(audioChunks, { type: 'audio/webm' });
+          showMessage('识别中...');
+          await recognizeWithQwenASR(blob);
+        };
+        mediaRecorder.start();
+        isListening = true;
+        voiceBtn.classList.add('listening');
+        voiceBtn.textContent = '🔴';
+      } catch (e) {
+        showMessage('无法访问麦克风');
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        mediaRecorder.stop();
+      }
+      isListening = false;
+      voiceBtn.classList.remove('listening');
+      voiceBtn.textContent = '🎤';
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function recognizeWithQwenASR(blob) {
+      const apiKey = localStorage.getItem('oc_qwenApiKey');
+      try {
+        const dataUri = await blobToBase64(blob);
+
+        const res = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: 'qwen3-asr-flash',
+            messages: [{ role: 'user', content: [{ type: 'input_audio', input_audio: { data: dataUri } }] }],
+            asr_options: { enable_itn: true }
+          })
+        });
+        const data = await res.json();
+        const text = data.choices?.[0]?.message?.content;
+        if (text) {
+          showMessage(`你: ${text}`);
+          await sendMessage(text);
+        } else {
+          showMessage('语音识别失败: ' + (data.error?.message || '无识别结果'));
+        }
+      } catch (e) {
+        showMessage('语音识别请求失败');
+      }
+    }
+
+    // ── TTS ─────────────────────────────────────────────────
+    async function speak(text) {
+      const engine = localStorage.getItem('oc_ttsEngine') || 'browser';
+      if (engine === 'qwen-tts') return speakWithQwen(text);
+      speakWithBrowser(text);
+    }
+
+    function speakWithBrowser(text) {
+      if (!('speechSynthesis' in window)) return;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN';
+      u.onstart = () => { lobster.classList.remove('idle'); lobster.classList.add('speaking'); };
+      u.onend = () => { lobster.classList.remove('speaking'); lobster.classList.add('idle'); };
+      speechSynthesis.speak(u);
+    }
+
+    async function speakWithQwen(text) {
+      const apiKey = localStorage.getItem('oc_qwenApiKey');
+      const model  = localStorage.getItem('oc_qwenModel')    || 'qwen3-tts-flash';
+      const voice  = localStorage.getItem('oc_qwenVoice')    || 'Cherry';
+      const lang   = localStorage.getItem('oc_qwenLangType') || 'Chinese';
+      if (!apiKey) { showMessage('请先配置百炼 API Key'); return; }
+
+      lobster.classList.remove('idle');
+      lobster.classList.add('speaking');
+      try {
+        const res = await fetch('https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+          body: JSON.stringify({ model, input: { text, voice, language_type: lang } })
+        });
+        const data = await res.json();
+        if (data.output?.audio?.url) {
+          const audio = new Audio(data.output.audio.url);
+          audio.onended = () => { lobster.classList.remove('speaking'); lobster.classList.add('idle'); };
+          audio.onerror = () => { lobster.classList.remove('speaking'); lobster.classList.add('idle'); showMessage('音频播放失败'); };
+          await audio.play();
+        } else {
+          lobster.classList.remove('speaking'); lobster.classList.add('idle');
+          showMessage('千问TTS失败: ' + (data.message || data.code || '未知错误'));
+        }
+      } catch (e) {
+        lobster.classList.remove('speaking'); lobster.classList.add('idle');
+        showMessage('语音合成失败');
+      }
+    }
+
+    // ── 消息路由 ────────────────────────────────────────────
+    async function sendMessage(message) {
+      const backend = localStorage.getItem('oc_chatBackend') || 'nanobot';
+      if (backend === 'nanobot') return sendToNanobot(message);
+      if (backend === 'gateway') return sendToGateway(message);
+      if (backend === 'feishu') return sendToFeishu(message);
+      return sendToOpenClaw(message);
+    }
+
+    // ── Gateway (WebSocket) ────────────────────────────────────
+    async function sendToGateway(message) {
+      const url = localStorage.getItem('oc_gatewayUrl') || config.gatewayUrl;
+      const token = localStorage.getItem('oc_gatewayToken') || config.gatewayToken;
+      const parentId = localStorage.getItem('oc_gatewayParentId') || config.gatewayParentId;
+      if (!url || !token) { showMessage('请先配置 Gateway 地址和 Token'); return; }
+
+      // 将 http:// 转换为 ws://，并添加 token 参数
+      const wsUrl = url.replace(/^http/, 'ws') + '/ws?token=' + token;
+      log('连接 Gateway: ' + wsUrl);
+      showMessage('连接 Gateway...');
+
+      // 生成唯一请求 ID
+      const reqId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(wsUrl);
+        let isConnected = false;
+
+        ws.onopen = () => {
+          log('WebSocket 已连接，等待服务器挑战...');
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            log('收到: ' + JSON.stringify(data).substring(0, 200));
+
+            // 处理 connect.challenge - 发送 connect 请求
+            if (data.type === 'event' && data.event === 'connect.challenge') {
+              log('收到挑战，发送 connect 请求...');
+
+              // 构建符合协议的 connect 请求
+              const connectReq = {
+                type: 'req',
+                id: reqId,
+                method: 'connect',
+                params: {
+                  minProtocol: 3,
+                  maxProtocol: 3,
+                  client: {
+                    id: 'lobster-pet',
+                    version: '1.0.0',
+                    platform: 'electron',
+                    mode: 'operator'
+                  },
+                  role: 'operator',
+                  scopes: ['operator.read', 'operator.write', 'operator.pairing', 'operator.admin'],
+                  auth: {
+                    token: token
+                  }
+                }
+              };
+              ws.send(JSON.stringify(connectReq));
+              log('已发送 connect 请求');
+            }
+            // 处理 connect 响应成功
+            else if (data.type === 'res' && data.id === reqId) {
+              if (data.error) {
+                log('连接失败: ' + JSON.stringify(data.error));
+                showMessage('连接失败: ' + (data.error.message || data.error.code));
+                ws.close();
+                resolve();
+              } else if (data.ok === true) {
+                isConnected = true;
+                log('连接成功，发送消息...');
+                showMessage('已连接，发送消息...');
+
+                // 发送用户消息 - 使用 Gateway 协议格式
+                const msgReq = {
+                  type: 'req',
+                  id: 'msg_' + Date.now(),
+                  method: 'message.send',
+                  params: {
+                    content: message,
+                    channel: 'feishu'
+                  }
+                };
+                ws.send(JSON.stringify(msgReq));
+                log('已发送消息: ' + message);
+              }
+            }
+            // 处理消息响应
+            else if (data.type === 'res' && data.id && data.id.startsWith('msg_')) {
+              if (data.error) {
+                log('发送消息失败: ' + JSON.stringify(data.error));
+                showMessage('发送失败: ' + (data.error.message || data.error.code));
+              } else {
+                log('消息已发送');
+              }
+            }
+            // 处理事件（机器人回复）
+            else if (data.type === 'event') {
+              if (data.event === 'message.new' && data.payload) {
+                const content = data.payload.content || data.payload.text;
+                const sender = data.payload.sender;
+                // 只处理机器人的回复（不是自己发送的消息）
+                if (content && sender && sender !== 'operator') {
+                  log('收到回复: ' + content);
+                  showMessage(`🦞 ${content}`);
+                  speak(content);
+                }
+              } else if (data.event === 'connect.closed') {
+                log('连接被关闭: ' + (data.payload?.reason || ''));
+                ws.close();
+                resolve();
+              }
+            }
+            // 处理错误
+            else if (data.type === 'error') {
+              log('Gateway 错误: ' + JSON.stringify(data));
+              showMessage('错误: ' + (data.error?.message || data.message || '未知错误'));
+              ws.close();
+              resolve();
+            }
+          } catch (e) {
+            console.error('WebSocket 消息解析失败:', e);
+            log('消息解析失败: ' + e.message);
+          }
+        };
+
+        ws.onerror = (e) => {
+          log('WebSocket 错误');
+          showMessage('连接错误，请检查 Gateway 是否运行');
+          reject(e);
+        };
+
+        ws.onclose = (e) => {
+          log('连接关闭: code=' + e.code + ', reason=' + (e.reason || '无'));
+          if (!isConnected) {
+            showMessage('连接已关闭');
+          }
+          resolve();
+        };
+
+        // 超时自动关闭
+        setTimeout(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            log('超时关闭连接');
+            ws.close();
+          }
+        }, 30000);
+      });
+    }
+
+    // ── 飞书机器人 ────────────────────────────────────────────
+    let feishuToken = null, feishuTokenExpiry = 0;
+
+    async function getFeishuToken() {
+      if (feishuToken && Date.now() < feishuTokenExpiry) return feishuToken;
+      const appId = localStorage.getItem('oc_feishuAppId');
+      const appSecret = localStorage.getItem('oc_feishuAppSecret');
+      if (!appId || !appSecret) throw new Error('请先配置飞书 App ID 和 App Secret');
+
+      const res = await fetch('https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app_id: appId, app_secret: appSecret })
+      });
+      const data = await res.json();
+      if (data.code !== 0) throw new Error('飞书认证失败: ' + data.msg);
+      feishuToken = data.tenant_access_token;
+      feishuTokenExpiry = Date.now() + (data.expire - 60) * 1000;
+      return feishuToken;
+    }
+
+    // ── Nanobot (HTTP POST Webhook) ────────────────────────────
+    async function sendToNanobot(message) {
+      const url = localStorage.getItem('oc_nanobotUrl') || config.nanobotUrl || 'http://localhost:9000';
+      const sender = localStorage.getItem('oc_nanobotSender') || config.nanobotSender || 'lobster-pet';
+      const chatId = localStorage.getItem('oc_nanobotChatId') || config.nanobotChatId || 'user1';
+
+      log('发送消息到 Nanobot: ' + url);
+      showMessage('等待回复...');
+
+      try {
+        // 发送消息
+        const res = await fetch(url + '/message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sender: sender,
+            chat_id: chatId,
+            text: message,
+            media: []
+          })
+        });
+
+        const data = await res.json();
+        log('Nanobot 发送响应: ' + JSON.stringify(data));
+
+        if (!data.ok) {
+          showMessage('发送失败: ' + (data.error || '未知错误'));
+          return;
+        }
+
+        // 轮询获取回复
+        for (let i = 0; i < 30; i++) {
+          await new Promise(r => setTimeout(r, 1000));
+
+          try {
+            const pollRes = await fetch(url + '/response?chat_id=' + encodeURIComponent(chatId));
+            const pollData = await pollRes.json();
+
+            if (pollData.ok && pollData.content) {
+              log('收到回复: ' + pollData.content);
+              showMessage('🦞 ' + pollData.content);
+              speak(pollData.content);
+              return;
+            }
+          } catch (e) {
+            // 继续轮询
+          }
+        }
+
+        showMessage('等待回复超时');
+
+      } catch (e) {
+        log('Nanobot 请求失败: ' + e.message);
+        showMessage('连接失败，请检查 nanobot 是否运行');
+      }
+    }
+
+    async function sendToFeishu(message) {
+      const chatId = localStorage.getItem('oc_feishuChatId');
+      if (!chatId) { showMessage('请先配置飞书会话 Chat ID'); return; }
+
+      try {
+        const token = await getFeishuToken();
+
+        const sendRes = await fetch('https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+          body: JSON.stringify({
+            receive_id: chatId,
+            msg_type: 'text',
+            content: JSON.stringify({ text: message })
+          })
+        });
+        const sendData = await sendRes.json();
+        if (sendData.code !== 0) { showMessage('飞书发送失败: ' + sendData.msg); return; }
+
+        const sentMsgId = sendData.data?.message_id;
+        const sentTime = sendData.data?.create_time || String(Date.now());
+
+        showMessage('等待飞书机器人回复...');
+        for (let i = 0; i < 10; i++) {
+          await new Promise(r => setTimeout(r, 1500));
+
+          const listRes = await fetch(
+            `https://open.feishu.cn/open-apis/im/v1/messages?container_id_type=chat&container_id=${chatId}&sort_type=ByCreateTimeDesc&page_size=5`,
+            { headers: { 'Authorization': `Bearer ${token}` } }
+          );
+          const listData = await listRes.json();
+          if (listData.code !== 0) continue;
+
+          const items = listData.data?.items || [];
+          for (const item of items) {
+            if (item.message_id === sentMsgId) continue;
+            if (item.create_time >= sentTime) {
+              try {
+                const content = JSON.parse(item.body?.content || '{}');
+                const text = content.text || '';
+                if (text) {
+                  showMessage(`🦞 ${text}`);
+                  speak(text);
+                  return;
+                }
+              } catch {}
+            }
+          }
+        }
+        showMessage('飞书机器人未回复，请重试');
+      } catch (e) {
+        showMessage(e.message || '飞书通信失败');
+      }
+    }
+
+    // ── OpenClaw ──────────────────────────────────────────────
+    async function sendToOpenClaw(message) {
+      if (!config.apiUrl || !config.apiToken) { showMessage('请先配置 OpenClaw API 地址和 Token'); return; }
+      try {
+        const res = await fetch(`${config.apiUrl}/api/messages/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.apiToken}` },
+          body: JSON.stringify({ message, target: 'main' })
+        });
+        if (res.ok) { const d = await res.json(); if (d.text) { showMessage(`🦞 ${d.text}`); speak(d.text); } }
+        else showMessage('API 请求失败');
+      } catch (e) { showMessage('无法连接到 OpenClaw，请检查设置'); }
+    }
+
+    function showMessage(text) {
+      messageBubble.textContent = text;
+      messageBubble.classList.add('show');
+      setTimeout(() => messageBubble.classList.remove('show'), 5000);
+    }
+
+    // ── 交互 ────────────────────────────────────────────────
+    voiceBtn.addEventListener('click', () => isListening ? stopRecording() : startRecording());
+
+    // 测试按钮 - 发送文字消息到 nanobot
+    document.getElementById('testBtn').addEventListener('click', () => {
+      sendToNanobot('你好，测试一下！');
+    });
+
+    function closeCard() { infoCard.style.opacity = '0'; infoCard.style.transform = 'translateY(10px)'; }
+
+    // ── 拖拽移动窗口 ───────────────────────────────────────
+    let isDragging = false, lastScreenX = 0, lastScreenY = 0;
+    lobster.addEventListener('mousedown', (e) => { if (e.button !== 0) return; isDragging = true; lastScreenX = e.screenX; lastScreenY = e.screenY; lobster.classList.remove('idle'); e.preventDefault(); });
+    document.addEventListener('mousemove', (e) => { if (!isDragging) return; ipcRenderer.send('window-move', { deltaX: e.screenX - lastScreenX, deltaY: e.screenY - lastScreenY }); lastScreenX = e.screenX; lastScreenY = e.screenY; });
+    document.addEventListener('mouseup', () => { if (!isDragging) return; isDragging = false; if (!lobster.classList.contains('speaking')) lobster.classList.add('idle'); });
+
+    lobster.addEventListener('dblclick', () => { const g = `你好！我是 🦞 ${config.userName} 的 AI 助手，有什么可以帮你的吗？`; showMessage(g); speak(g); });
+
+    // ── 设置面板 ────────────────────────────────────────────
+    settingsBtn.addEventListener('click', () => settingsPanel.classList.toggle('show'));
+    document.addEventListener('click', (e) => { if (!settingsPanel.contains(e.target) && e.target !== settingsBtn) settingsPanel.classList.remove('show'); });
+
+    function toggleBackendFields(backend) {
+      document.getElementById('gatewayFields').style.display = backend === 'gateway' ? 'block' : 'none';
+      document.getElementById('feishuFields').style.display = backend === 'feishu' ? 'block' : 'none';
+      document.getElementById('openclawFields').style.display = backend === 'openclaw' ? 'block' : 'none';
+      document.getElementById('nanobotFields').style.display = backend === 'nanobot' ? 'block' : 'none';
+    }
+    function toggleQwenFields(show) {
+      ['qwenApiKeyField','qwenModelField','qwenVoiceField','qwenLangField'].forEach(id => document.getElementById(id).style.display = show ? 'block' : 'none');
+    }
+
+    document.getElementById('chatBackend').addEventListener('change', function() { toggleBackendFields(this.value); });
+    document.getElementById('ttsEngine').addEventListener('change', function() { toggleQwenFields(this.value === 'qwen-tts'); });
+
+    // 加载已保存设置
+    const savedBackend = localStorage.getItem('oc_chatBackend') || 'nanobot';
+    document.getElementById('chatBackend').value = savedBackend;
+    toggleBackendFields(savedBackend);
+
+    document.getElementById('userName').value = config.userName;
+    document.getElementById('apiUrl').value = config.apiUrl;
+    document.getElementById('apiToken').value = config.apiToken;
+    document.getElementById('gatewayUrl').value = localStorage.getItem('oc_gatewayUrl') || config.gatewayUrl;
+    document.getElementById('gatewayToken').value = localStorage.getItem('oc_gatewayToken') || config.gatewayToken;
+    document.getElementById('gatewayParentId').value = localStorage.getItem('oc_gatewayParentId') || config.gatewayParentId;
+    document.getElementById('feishuAppId').value = localStorage.getItem('oc_feishuAppId') || '';
+    document.getElementById('feishuAppSecret').value = localStorage.getItem('oc_feishuAppSecret') || '';
+    document.getElementById('feishuChatId').value = localStorage.getItem('oc_feishuChatId') || '';
+    document.getElementById('nanobotUrl').value = localStorage.getItem('oc_nanobotUrl') || config.nanobotUrl;
+    document.getElementById('nanobotSender').value = localStorage.getItem('oc_nanobotSender') || config.nanobotSender;
+    document.getElementById('nanobotChatId').value = localStorage.getItem('oc_nanobotChatId') || config.nanobotChatId;
+
+    const savedEngine = localStorage.getItem('oc_ttsEngine') || 'browser';
+    document.getElementById('ttsEngine').value = savedEngine;
+    if (savedEngine === 'qwen-tts') toggleQwenFields(true);
+    document.getElementById('qwenApiKey').value  = localStorage.getItem('oc_qwenApiKey')  || '';
+    document.getElementById('qwenModel').value   = localStorage.getItem('oc_qwenModel')   || 'qwen3-tts-flash';
+    document.getElementById('qwenVoice').value   = localStorage.getItem('oc_qwenVoice')   || 'Cherry';
+    document.getElementById('qwenLangType').value = localStorage.getItem('oc_qwenLangType') || 'Chinese';
+
+    function saveSettings() {
+      config.userName = document.getElementById('userName').value;
+      localStorage.setItem('oc_userName', config.userName);
+
+      const backend = document.getElementById('chatBackend').value;
+      localStorage.setItem('oc_chatBackend', backend);
+
+      if (backend === 'gateway') {
+        localStorage.setItem('oc_gatewayUrl', document.getElementById('gatewayUrl').value);
+        localStorage.setItem('oc_gatewayToken', document.getElementById('gatewayToken').value);
+        localStorage.setItem('oc_gatewayParentId', document.getElementById('gatewayParentId').value);
+      } else if (backend === 'feishu') {
+        localStorage.setItem('oc_feishuAppId', document.getElementById('feishuAppId').value);
+        localStorage.setItem('oc_feishuAppSecret', document.getElementById('feishuAppSecret').value);
+        localStorage.setItem('oc_feishuChatId', document.getElementById('feishuChatId').value);
+        feishuToken = null; feishuTokenExpiry = 0;
+      } else if (backend === 'nanobot') {
+        localStorage.setItem('oc_nanobotUrl', document.getElementById('nanobotUrl').value);
+        localStorage.setItem('oc_nanobotSender', document.getElementById('nanobotSender').value);
+        localStorage.setItem('oc_nanobotChatId', document.getElementById('nanobotChatId').value);
+      } else {
+        config.apiUrl = document.getElementById('apiUrl').value;
+        config.apiToken = document.getElementById('apiToken').value;
+        localStorage.setItem('oc_apiUrl', config.apiUrl);
+        localStorage.setItem('oc_apiToken', config.apiToken);
+      }
+
+      const engine = document.getElementById('ttsEngine').value;
+      localStorage.setItem('oc_ttsEngine', engine);
+      localStorage.setItem('oc_qwenApiKey', document.getElementById('qwenApiKey').value);
+      localStorage.setItem('oc_qwenModel', document.getElementById('qwenModel').value);
+      localStorage.setItem('oc_qwenVoice', document.getElementById('qwenVoice').value || 'Cherry');
+      localStorage.setItem('oc_qwenLangType', document.getElementById('qwenLangType').value);
+
+      document.getElementById('name').textContent = config.userName + ' Assistant';
+      settingsPanel.classList.remove('show');
+      showMessage('设置已保存！');
+    }
+  </script>
+</body>
+</html>

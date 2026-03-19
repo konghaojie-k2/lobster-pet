@@ -1,0 +1,171 @@
+const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen } = require('electron');
+const path = require('path');
+
+// 保持窗口引用
+let mainWindow = null;
+let tray = null;
+
+// 创建窗口
+function createWindow() {
+  const primaryDisplay = screen.getPrimaryDisplay();
+  const { width: screenW, height: screenH } = primaryDisplay.workAreaSize;
+
+  mainWindow = new BrowserWindow({
+    width: 400,
+    height: 420,
+    x: screenW - 400,
+    y: screenH - 420,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    skipTaskbar: true,
+    show: false,
+    webPreferences: {
+      nodeIntegration: true,
+      contextIsolation: false
+    }
+  });
+
+  mainWindow.loadFile('index.html');
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
+
+  // 最小化到托盘而不是关闭
+  mainWindow.on('minimize', (event) => {
+    event.preventDefault();
+    mainWindow.hide();
+  });
+
+  mainWindow.on('close', (event) => {
+    if (!app.isQuitting) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+}
+
+// 生成像素龙虾托盘图标 (16x16)
+function createLobsterIcon() {
+  const S = 16;
+  const grid = [
+    '..1..........1..',
+    '...1........1...',
+    '....RRRRRRRR....',
+    '...RrrRRrrRRR...',
+    '...RWBRRRBWR....',
+    '...RRRRRRRRRR...',
+    '....RRRRRRRR....',
+    '11..RRRRRRRR..11',
+    '1.1.RRRRRRRR.1.1',
+    '.11.ROOOOOOR.11.',
+    '....ROPPPPORR...',
+    '.....RRRRRR.....',
+    '......RRRR......',
+    '.....RR..RR.....',
+    '....RR.RR.RR....',
+    '...RR..RR..RR...',
+  ];
+  const pal = {
+    'R': [231,76,60,255], '1': [192,57,43,255], 'r': [255,107,107,255],
+    'W': [255,255,255,255], 'B': [45,52,54,255],
+    'O': [243,156,18,255], 'P': [250,177,160,255], '.': [0,0,0,0]
+  };
+  const buf = Buffer.alloc(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const c = pal[grid[y][x]] || pal['.'];
+      const off = (y * S + x) * 4;
+      buf[off] = c[0]; buf[off+1] = c[1]; buf[off+2] = c[2]; buf[off+3] = c[3];
+    }
+  }
+  return nativeImage.createFromBuffer(buf, { width: S, height: S });
+}
+
+// 创建系统托盘
+function createTray() {
+  const trayIcon = createLobsterIcon();
+
+  tray = new Tray(trayIcon);
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: '显示宠物',
+      click: () => {
+        mainWindow.show();
+      }
+    },
+    {
+      label: '隐藏宠物',
+      click: () => {
+        mainWindow.hide();
+      }
+    },
+    { type: 'separator' },
+    {
+      label: '退出',
+      click: () => {
+        app.isQuitting = true;
+        app.quit();
+      }
+    }
+  ]);
+
+  tray.setToolTip('🦞 OpenClaw 小龙虾');
+  tray.setContextMenu(contextMenu);
+
+  // 点击托盘图标显示/隐藏
+  tray.on('click', () => {
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      mainWindow.show();
+    }
+  });
+}
+
+// IPC: 拖拽移动窗口（使用屏幕坐标增量）
+ipcMain.on('window-move', (event, { deltaX, deltaY }) => {
+  if (!mainWindow) return;
+  const [cx, cy] = mainWindow.getPosition();
+  const [w, h] = mainWindow.getSize();
+  const display = screen.getDisplayNearestPoint({ x: cx, y: cy });
+  const bounds = display.workArea;
+
+  let nx = cx + deltaX;
+  let ny = cy + deltaY;
+
+  nx = Math.max(bounds.x, Math.min(bounds.x + bounds.width - w, nx));
+  ny = Math.max(bounds.y, Math.min(bounds.y + bounds.height - h, ny));
+
+  mainWindow.setPosition(Math.round(nx), Math.round(ny));
+});
+
+// IPC: 打印日志到终端
+ipcMain.on('log', (event, message) => {
+  console.log('[小龙虾]', message);
+});
+
+// 应用就绪
+app.whenReady().then(() => {
+  createWindow();
+  createTray();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+// 所有平台都不因窗口关闭而退出（托盘常驻）
+app.on('window-all-closed', () => {
+  // 不退出，保持托盘运行
+});
+
+// 退出前标记
+app.on('before-quit', () => {
+  app.isQuitting = true;
+});
