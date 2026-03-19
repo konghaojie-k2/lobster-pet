@@ -1,6 +1,15 @@
 # Dependencies
 node_modules/
 
+# Python virtual environment (vendor/.venv)
+vendor/.venv/
+
+# Nanobot config and workspace (generated)
+vendor/.nanobot/
+
+# uv cache
+vendor/.venv/.cache/
+
 # Build output
 dist/
 build/

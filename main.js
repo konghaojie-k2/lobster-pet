@@ -1,9 +1,82 @@
 const { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, screen } = require('electron');
 const path = require('path');
+const { spawn } = require('child_process');
 
 // 保持窗口引用
 let mainWindow = null;
 let tray = null;
+let nanobotProcess = null;
+
+// Nanobot 配置路径 - 使用项目内的本地路径
+const PROJECT_ROOT = app.getAppPath();
+const NANOBOT_BASE = path.join(PROJECT_ROOT, 'vendor', 'nanobot');
+const NANOBOT_VENV_PYTHON = path.join(PROJECT_ROOT, 'vendor', '.venv', 'Scripts', 'python.exe');
+const NANOBOT_CONFIG = path.join(PROJECT_ROOT, 'vendor', '.nanobot', 'config.json');
+const WEBHOOK_PORT = 9000;
+
+// 检查端口是否已被占用
+function isPortInUse(port) {
+  const { execSync } = require('child_process');
+  try {
+    execSync(`netstat -ano | findstr :${port}`, { stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 启动 Nanobot Gateway
+function startNanobotGateway() {
+  const fs = require('fs');
+
+  // 检查配置文件是否存在
+  if (!fs.existsSync(NANOBOT_CONFIG)) {
+    console.log('[小龙虾] Nanobot 未初始化，请先运行: python setup.py');
+    console.log('[小龙虾] 或者手动运行: python -m nanobot onboard');
+    return;
+  }
+
+  // 检查端口是否已被占用
+  if (isPortInUse(WEBHOOK_PORT)) {
+    console.log('[小龙虾] Nanobot gateway 已在运行 (端口 9000)');
+    return;
+  }
+
+  // 检查 Python 解释器是否存在
+  if (!fs.existsSync(NANOBOT_VENV_PYTHON)) {
+    console.log('[小龙虾] Nanobot 虚拟环境未安装，请先运行: python setup.py');
+    return;
+  }
+
+  console.log('[小龙虾] 启动 Nanobot gateway...');
+
+  // 启动 nanobot gateway
+  nanobotProcess = spawn(NANOBOT_VENV_PYTHON, [
+    '-m', 'nanobot', 'gateway',
+    '--port', String(WEBHOOK_PORT)
+  ], {
+    cwd: NANOBOT_BASE,
+    detached: false,
+    stdio: 'pipe'
+  });
+
+  nanobotProcess.stdout.on('data', (data) => {
+    console.log('[Nanobot]', data.toString().trim());
+  });
+
+  nanobotProcess.stderr.on('data', (data) => {
+    console.error('[Nanobot Error]', data.toString().trim());
+  });
+
+  nanobotProcess.on('error', (err) => {
+    console.error('[小龙虾] 启动 Nanobot gateway 失败:', err.message);
+  });
+
+  nanobotProcess.on('exit', (code) => {
+    console.log('[小龙虾] Nanobot gateway 已退出，代码:', code);
+    nanobotProcess = null;
+  });
+}
 
 // 创建窗口
 function createWindow() {
@@ -66,7 +139,7 @@ function createLobsterIcon() {
     '......RRRR......',
     '.....RR..RR.....',
     '....RR.RR.RR....',
-    '...RR..RR..RR...',
+    '...RR..RR..RR...'
   ];
   const pal = {
     'R': [231,76,60,255], '1': [192,57,43,255], 'r': [255,107,107,255],
@@ -152,6 +225,7 @@ ipcMain.on('log', (event, message) => {
 app.whenReady().then(() => {
   createWindow();
   createTray();
+  startNanobotGateway();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -168,4 +242,9 @@ app.on('window-all-closed', () => {
 // 退出前标记
 app.on('before-quit', () => {
   app.isQuitting = true;
+  // 关闭 Nanobot 进程
+  if (nanobotProcess) {
+    nanobotProcess.kill();
+    nanobotProcess = null;
+  }
 });
