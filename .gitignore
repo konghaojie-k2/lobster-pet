@@ -6,6 +6,7 @@ vendor/.venv/
 
 # Nanobot config and workspace (generated)
 vendor/.nanobot/
+.nanobot/
 
 # uv cache
 vendor/.venv/.cache/
