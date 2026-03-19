@@ -3,6 +3,7 @@ node_modules/
 
 # Python virtual environment (vendor/.venv)
 vendor/.venv/
+vendor/nanobot/.venv/
 
 # Nanobot config and workspace (generated)
 vendor/.nanobot/

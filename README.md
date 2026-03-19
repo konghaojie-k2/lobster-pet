@@ -62,10 +62,12 @@ cd lobster-pet
 npm install
 
 # 创建虚拟环境并安装依赖
+cd vendor/nanobot
 uv sync
 
-# 初始化 nanobot 配置
-uv run nanobot onboard
+# 初始化 nanobot 配置 (配置文件在项目根目录 .nanobot/config.json)
+uv run nanobot onboard --config ../../.nanobot/config.json
+cd ../..
 ```
 
 ### 配置 API Key
@@ -73,7 +75,7 @@ uv run nanobot onboard
 编辑生成的配置文件:
 
 ```
-vendor/.nanobot/config.json
+.nanobot/config.json
 ```
 
 添加你的 LLM API key:
@@ -96,11 +98,14 @@ vendor/.nanobot/config.json
 ### 运行
 
 ```bash
-# 终端 1: 启动 nanobot gateway (端口 9000)
-uv run nanobot gateway
-
-# 终端 2: 启动桌面宠物
+# 方式一: 一键启动 (推荐)
 npm start
+# Nanobot gateway 会自动启动
+
+# 方式二: 手动启动 (调试用)
+cd vendor/nanobot
+uv run nanobot gateway --config ../../.nanobot/config.json
+# 新终端: npm start
 ```
 
 ## 交互说明
@@ -127,7 +132,9 @@ lobster-pet/
 │   │   │   └── ...
 │   │   ├── pyproject.toml    # Python 项目配置
 │   │   └── uv.lock           # 依赖锁定
-│   └── .nanobot/            # 配置和 workspace (运行时生成)
+│   └── .venv/               # Python 虚拟环境 (uv sync 生成)
+├── .nanobot/                # Nanobot 配置和 workspace
+│   └── config.json          # 主配置文件
 ├── main.js                   # Electron 主进程
 ├── index.html                # 宠物 UI 界面
 └── config.js                # 前端配置
@@ -135,7 +142,7 @@ lobster-pet/
 
 ## 配置文件详解
 
-完整配置示例 (`vendor/.nanobot/config.json`):
+完整配置示例 (`.nanobot/config.json`):
 
 ```json
 {
@@ -146,7 +153,7 @@ lobster-pet/
       "contextWindowTokens": 65536,
       "temperature": 0.1,
       "maxToolIterations": 40,
-      "workspace": "vendor/.nanobot/workspace"
+      "workspace": ".nanobot/workspace"
     }
   },
   "channels": {

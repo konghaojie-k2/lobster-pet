@@ -11,7 +11,7 @@ let nanobotProcess = null;
 const PROJECT_ROOT = app.getAppPath();
 const NANOBOT_BASE = path.join(PROJECT_ROOT, 'vendor', 'nanobot');
 const NANOBOT_VENV_PYTHON = path.join(PROJECT_ROOT, 'vendor', '.venv', 'Scripts', 'python.exe');
-const NANOBOT_CONFIG = path.join(PROJECT_ROOT, 'vendor', '.nanobot', 'config.json');
+const NANOBOT_CONFIG = path.join(PROJECT_ROOT, '.nanobot', 'config.json');
 const WEBHOOK_PORT = 9000;
 
 // 检查端口是否已被占用
@@ -31,8 +31,9 @@ function startNanobotGateway() {
 
   // 检查配置文件是否存在
   if (!fs.existsSync(NANOBOT_CONFIG)) {
-    console.log('[小龙虾] Nanobot 未初始化，请先运行: python setup.py');
-    console.log('[小龙虾] 或者手动运行: python -m nanobot onboard');
+    console.log('[小龙虾] Nanobot 未初始化，请先运行:');
+    console.log('[小龙虾]   cd vendor/nanobot && uv sync');
+    console.log('[小龙虾]   uv run nanobot onboard --config ../../../.nanobot/config.json');
     return;
   }
 
@@ -44,20 +45,25 @@ function startNanobotGateway() {
 
   // 检查 Python 解释器是否存在
   if (!fs.existsSync(NANOBOT_VENV_PYTHON)) {
-    console.log('[小龙虾] Nanobot 虚拟环境未安装，请先运行: python setup.py');
+    console.log('[小龙虾] Nanobot 虚拟环境未安装，请先运行:');
+    console.log('[小龙虾]   cd vendor/nanobot && uv sync');
     return;
   }
 
   console.log('[小龙虾] 启动 Nanobot gateway...');
 
-  // 启动 nanobot gateway
+  // 设置环境变量，PYTHONPATH 解决 namespace package 问题
+  const env = { ...process.env };
+  env.PYTHONPATH = NANOBOT_BASE;
+
+  // 启动 nanobot gateway (配置文件路径相对于 nanobot 目录)
   nanobotProcess = spawn(NANOBOT_VENV_PYTHON, [
-    '-m', 'nanobot', 'gateway',
-    '--port', String(WEBHOOK_PORT)
+    '-m', 'nanobot', 'gateway', '--port', String(WEBHOOK_PORT), '--config', path.relative(NANOBOT_BASE, NANOBOT_CONFIG)
   ], {
     cwd: NANOBOT_BASE,
     detached: false,
-    stdio: 'pipe'
+    stdio: 'pipe',
+    env: env
   });
 
   nanobotProcess.stdout.on('data', (data) => {
