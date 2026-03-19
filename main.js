@@ -10,7 +10,7 @@ let nanobotProcess = null;
 // Nanobot 配置路径 - 使用项目内的本地路径
 const PROJECT_ROOT = app.getAppPath();
 const NANOBOT_BASE = path.join(PROJECT_ROOT, 'vendor', 'nanobot');
-const NANOBOT_VENV_PYTHON = path.join(PROJECT_ROOT, 'vendor', '.venv', 'Scripts', 'python.exe');
+const NANOBOT_VENV_PYTHON = path.join(PROJECT_ROOT, 'vendor', 'nanobot', '.venv', 'Scripts', 'python.exe');
 const NANOBOT_CONFIG = path.join(PROJECT_ROOT, '.nanobot', 'config.json');
 const WEBHOOK_PORT = 9000;
 
