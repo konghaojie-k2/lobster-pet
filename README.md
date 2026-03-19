@@ -13,6 +13,39 @@
 - 🔔 系统托盘运行
 - 🎤 语音对话支持 (阿里云百炼 TTS/ASR)
 
+## 工作原理
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    Electron 桌面应用                          │
+│  ┌──────────────┐    ┌──────────────────────────────────┐  │
+│  │  小龙虾 UI   │───▶│   Webhook HTTP 客户端             │  │
+│  │  (index.html)│    │   POST /message                   │  │
+│  └──────────────┘    └───────────────┬──────────────────┘  │
+│                                      │                      │
+└──────────────────────────────────────┼──────────────────────┘
+                                       │
+                              ┌────────▼────────┐
+                              │  Nanobot Gateway │
+                              │   (端口 9000)    │
+                              │                  │
+                              │  ┌────────────┐  │
+                              │  │ Webhook    │  │
+                              │  │ Channel    │  │
+                              │  └─────┬──────┘  │
+                              │        │         │
+                              │  ┌─────▼──────┐  │
+                              │  │  Agent     │  │
+                              │  │  Loop      │  │
+                              │  └─────┬──────┘  │
+                              │        │         │
+                              │  ┌─────▼──────┐  │
+                              │  │ LLM Provider│  │
+                              │  │ (可配置)   │  │
+                              │  └────────────┘  │
+                              └─────────────────┘
+```
+
 ## 快速开始
 
 ### 前置要求
@@ -22,31 +55,41 @@
 - Python 3.11+ (自动通过 uv 安装)
 - uv 包管理器 (自动安装)
 
-### 安装
+### 一键安装
 
 ```bash
+git clone <repo-url> lobster-pet
 cd lobster-pet
 npm install
-
-# 安装 nanobot 及初始化配置 (自动完成)
 python setup.py
 ```
 
-### 配置
+### 配置 API Key
 
-安装后请编辑配置文件添加你的 API key:
+编辑生成的配置文件:
 
 ```
 vendor/.nanobot/config.json
 ```
 
-编辑 `providers` 部分添加你的 LLM API key:
+添加你的 LLM API key。支持的 provider:
 
 ```json
 {
   "providers": {
     "anthropic": {
       "api_key": "sk-ant-xxxx"
+    },
+    "openai": {
+      "api_key": "sk-xxxx"
+    },
+    "deepseek": {
+      "api_key": "sk-xxxx"
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": "anthropic/claude-sonnet-4-5"
     }
   }
 }
@@ -58,55 +101,141 @@ vendor/.nanobot/config.json
 npm start
 ```
 
+## 交互说明
+
+| 操作 | 说明 |
+|------|------|
+| 鼠标悬停 | 显示宠物信息卡片 |
+| 双击 | 小龙虾打招呼 |
+| 拖拽 | 移动到任意位置 |
+| 点击麦克风 | 开始语音对话 |
+| 点击托盘图标 | 显示/隐藏宠物 |
+| 右键托盘 | 菜单选项 |
+
 ## 项目结构
 
 ```
 lobster-pet/
 ├── vendor/
-│   ├── nanobot/          # Nanobot AI 助手源码
-│   │   ├── nanobot/      # 主包
-│   │   │   ├── channels/ # 渠道 (包含 webhook)
-│   │   │   ├── agent/    # Agent 逻辑
+│   ├── nanobot/              # Nanobot AI 助手完整源码
+│   │   ├── nanobot/         # 主包
+│   │   │   ├── channels/    # 消息渠道 (webhook 内置)
+│   │   │   ├── agent/       # Agent 核心逻辑
+│   │   │   ├── providers/    # LLM 提供商
+│   │   │   ├── bus/         # 消息总线
 │   │   │   └── ...
-│   │   ├── pyproject.toml
-│   │   └── uv.lock
-│   └── .venv/           # Python 虚拟环境 (安装后生成)
-├── main.js              # Electron 主进程
-├── index.html           # 宠物 UI
-└── setup.py            # 安装脚本
+│   │   ├── pyproject.toml   # Python 项目配置
+│   │   └── uv.lock          # 依赖锁定
+│   └── .nanobot/            # 配置和 workspace (运行时生成)
+├── main.js                  # Electron 主进程
+├── index.html               # 宠物 UI 界面
+├── config.js                # 前端配置
+└── setup.py                 # 安装脚本
 ```
 
-## 技术栈
+## 配置文件详解
 
-- **前端**: HTML/CSS/JavaScript, Electron
-- **后端**: Nanobot (Python), Webhook Channel
-- **AI**: 支持多种 LLM (Anthropic, OpenAI, DeepSeek 等)
+完整配置示例 (`vendor/.nanobot/config.json`):
 
-## 使用说明
+```json
+{
+  "agents": {
+    "defaults": {
+      "model": "anthropic/claude-sonnet-4-5",
+      "maxTokens": 8192,
+      "contextWindowTokens": 65536,
+      "temperature": 0.1,
+      "maxToolIterations": 40,
+      "workspace": "vendor/.nanobot/workspace"
+    }
+  },
+  "channels": {
+    "webhook": {
+      "enabled": true,
+      "port": 9000,
+      "host": "0.0.0.0",
+      "allow_from": ["*"]
+    }
+  },
+  "providers": {
+    "anthropic": {
+      "api_key": "sk-ant-xxxx"
+    }
+  },
+  "tools": {
+    "web": {
+      "search": {
+        "provider": "duckduckgo"
+      }
+    }
+  }
+}
+```
 
-1. **显示/隐藏**: 鼠标悬停在小龙虾上显示信息卡片，点击托盘图标切换显示
-2. **移动**: 拖拽小龙虾到任意位置
-3. **交互**: 双击小龙虾会打招呼
-4. **语音**: 点击麦克风按钮进行语音对话
-5. **退出**: 右键托盘图标选择"退出"
+## 高级配置
+
+### 更换 AI 模型
+
+```json
+{
+  "agents": {
+    "defaults": {
+      "model": "openai/gpt-4o"
+    }
+  }
+}
+```
+
+支持的模型前缀: `anthropic/`, `openai/`, `deepseek/`, `groq/`, `ollama/` 等。
+
+### 启用 Web Search
+
+```json
+{
+  "tools": {
+    "web": {
+      "search": {
+        "provider": "brave",
+        "api_key": "your-brave-api-key"
+      }
+    }
+  }
+}
+```
+
+### 工具执行限制
+
+```json
+{
+  "tools": {
+    "exec": {
+      "timeout": 120,
+      "restrict_to_workspace": true
+    }
+  }
+}
+```
 
 ## Nanobot 命令行
 
-安装后可以直接在 `vendor/.venv` 中使用 nanobot:
+安装后可使用 nanobot 命令行工具:
 
 ```bash
-# 进入虚拟环境
 # Windows
 .\vendor\.venv\Scripts\activate
+nanobot --help
 
-# 或直接使用 python 模块
-vendor\.venv\Scripts\python.exe -m nanobot --help
+# 或直接运行
+vendor\.venv\Scripts\python.exe -m nanobot agent -m "Hello"
+
+# 启动 gateway (桌面宠物已自动启动)
+vendor\.venv\Scripts\python.exe -m nanobot gateway --port 9000
 ```
 
 ## 构建桌面应用
 
 ```bash
-# Windows
+# Windows 便携版
 npm run build
 
 # macOS
@@ -115,6 +244,57 @@ npm run build:mac
 # Linux
 npm run build:linux
 ```
+
+构建输出在 `dist/` 目录。
+
+## 故障排除
+
+### 端口被占用
+
+如果端口 9000 被占用:
+
+```bash
+# 查找占用进程
+netstat -ano | findstr :9000
+
+# 或在配置中更改端口
+# 编辑 vendor/.nanobot/config.json
+# "channels": { "webhook": { "port": 9001 } }
+```
+
+### 语音功能不工作
+
+确保已配置阿里云百炼 API Key (TTS/ASR):
+
+```javascript
+// 在 index.html 或设置面板中配置
+localStorage.setItem('oc_qwenApiKey', 'your-api-key');
+```
+
+### Python 环境问题
+
+重新安装:
+
+```bash
+rm -rf vendor/.venv
+python setup.py
+```
+
+## 技术栈
+
+| 层级 | 技术 |
+|------|------|
+| 桌面框架 | Electron |
+| 前端 | HTML/CSS/JavaScript |
+| 后端 AI | Nanobot (Python) |
+| 通信协议 | Webhook HTTP |
+| LLM | LiteLLM (多提供商统一接口) |
+| Python 环境 | uv |
+
+## 相关项目
+
+- [Nanobot](https://github.com/HKUDS/nanobot) - 轻量级个人 AI 助手框架
+- [OpenClaw](https://github.com/your-repo) - 本项目
 
 ---
 
