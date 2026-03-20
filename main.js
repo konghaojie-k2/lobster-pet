@@ -55,6 +55,9 @@ function startNanobotGateway() {
   // 设置环境变量，PYTHONPATH 解决 namespace package 问题
   const env = { ...process.env };
   env.PYTHONPATH = NANOBOT_BASE;
+  // 解决 Windows 中文乱码
+  env.PYTHONIOENCODING = 'utf-8';
+  env.LANG = 'zh_CN.UTF-8';
 
   // 启动 nanobot gateway (配置文件路径相对于 nanobot 目录)
   nanobotProcess = spawn(NANOBOT_VENV_PYTHON, [
@@ -67,11 +70,11 @@ function startNanobotGateway() {
   });
 
   nanobotProcess.stdout.on('data', (data) => {
-    console.log('[Nanobot]', data.toString().trim());
+    console.log('[Nanobot]', data.toString('utf8').trim());
   });
 
   nanobotProcess.stderr.on('data', (data) => {
-    console.error('[Nanobot Error]', data.toString().trim());
+    console.error('[Nanobot Error]', data.toString('utf8').trim());
   });
 
   nanobotProcess.on('error', (err) => {
