@@ -195,7 +195,7 @@ function createTray() {
     }
   ]);
 
-  tray.setToolTip('🦞 OpenClaw 小龙虾');
+  tray.setToolTip('👧 OpenClaw 桌面宠物');
   tray.setContextMenu(contextMenu);
 
   // 点击托盘图标显示/隐藏

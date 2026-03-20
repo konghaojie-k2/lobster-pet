@@ -143,7 +143,7 @@
 <script src="config.js"></script>
 <body>
   <div class="lobster-container idle" id="lobster">
-    <img src="lxy.png" alt="宠物">
+    <img src="girl.png" alt="宠物">
   </div>
   <button class="voice-btn" id="voiceBtn" title="按住说话">🎤</button>
   <button class="voice-btn" id="testBtn" title="测试 nanobot" style="right:55px;bottom:130px;background:#4a90d9;border-color:#357abd;box-shadow:0 3px 0 #2c5aa0;">🧪</button>
@@ -151,7 +151,7 @@
 
   <div class="info-card" id="infoCard">
     <button class="close-btn" onclick="closeCard()">×</button>
-    <h2><span class="avatar">🦞</span> <span id="name">MiniMax Assistant</span></h2>
+    <h2><span class="avatar">👧</span> <span id="name">MiniMax Assistant</span></h2>
     <div class="field"><div class="label">身份</div><div class="value" id="creature">AI Assistant (cloud-based)</div></div>
     <div class="field"><div class="label">风格</div><div class="value" id="vibe">Helpful, practical, clear</div></div>
     <div class="field"><div class="label">环境</div><div class="value" id="environment">Running in cloud environment</div></div>
@@ -507,7 +507,7 @@
                 // 只处理机器人的回复（不是自己发送的消息）
                 if (content && sender && sender !== 'operator') {
                   log('收到回复: ' + content);
-                  showMessage(`🦞 ${content}`);
+                  showMessage(`👧 ${content}`);
                   speak(content);
                 }
               } else if (data.event === 'connect.closed') {
@@ -614,7 +614,7 @@
 
             if (pollData.ok && pollData.content) {
               log('收到回复: ' + pollData.content);
-              showMessage('🦞 ' + pollData.content);
+              showMessage('👧 ' + pollData.content);
               speak(pollData.content);
               return;
             }
@@ -672,7 +672,7 @@
                 const content = JSON.parse(item.body?.content || '{}');
                 const text = content.text || '';
                 if (text) {
-                  showMessage(`🦞 ${text}`);
+                  showMessage(`👧 ${text}`);
                   speak(text);
                   return;
                 }
@@ -695,7 +695,7 @@
           headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${config.apiToken}` },
           body: JSON.stringify({ message, target: 'main' })
         });
-        if (res.ok) { const d = await res.json(); if (d.text) { showMessage(`🦞 ${d.text}`); speak(d.text); } }
+        if (res.ok) { const d = await res.json(); if (d.text) { showMessage(`👧 ${d.text}`); speak(d.text); } }
         else showMessage('API 请求失败');
       } catch (e) { showMessage('无法连接到 OpenClaw，请检查设置'); }
     }
@@ -722,7 +722,7 @@
     document.addEventListener('mousemove', (e) => { if (!isDragging) return; ipcRenderer.send('window-move', { deltaX: e.screenX - lastScreenX, deltaY: e.screenY - lastScreenY }); lastScreenX = e.screenX; lastScreenY = e.screenY; });
     document.addEventListener('mouseup', () => { if (!isDragging) return; isDragging = false; if (!lobster.classList.contains('speaking')) lobster.classList.add('idle'); });
 
-    lobster.addEventListener('dblclick', () => { const g = `你好！我是 🦞 ${config.userName} 的 AI 助手，有什么可以帮你的吗？`; showMessage(g); speak(g); });
+    lobster.addEventListener('dblclick', () => { const g = `你好！我是 👧 ${config.userName} 的 AI 助手，有什么可以帮你的吗？`; showMessage(g); speak(g); });
 
     // ── 设置面板 ────────────────────────────────────────────
     settingsBtn.addEventListener('click', () => settingsPanel.classList.toggle('show'));
